@@ -1,0 +1,40 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة تحكم مبدأ</title>
+<style>*{box-sizing:border-box;margin:0}body{font-family:system-ui;background:#ede0c8;color:#3f4327;padding:14px;max-width:640px;margin:auto}
+input,textarea,button,select{font:inherit;font-size:16px;border:1px solid #bc9650;border-radius:10px;padding:8px;background:#fff;color:inherit;width:100%}
+button{background:#4f5530;color:#ede0c8;border:0;cursor:pointer}h1,h2{margin:10px 0}h2{font-size:18px}
+.it{display:grid;grid-template-columns:64px 1fr 80px;gap:8px;background:#f6eedc;border-radius:14px;padding:8px;margin-bottom:8px;align-items:center}
+.it img{width:64px;height:72px;object-fit:contain}.it label{font-size:13px;display:flex;gap:4px;align-items:center}.it label input{width:auto}
+#save{position:sticky;bottom:10px;margin-top:14px;padding:13px;font-weight:700}[hidden]{display:none!important}</style></head><body>
+<h1>لوحة تحكم مبدأ</h1>
+<div id="login"><input id="key" type="password" placeholder="كلمة المرور"><button id="in" style="margin-top:8px">دخول</button><p id="msg"></p></div>
+<div id="app" hidden><select id="cat"><option value="cold">مشروبات باردة</option><option value="hot">مشروبات ساخنة</option><option value="des">حلويات</option></select>
+<div id="list" style="margin-top:10px"></div><button id="add">+ إضافة منتج</button>
+<h2>ساعات العمل</h2><textarea id="hours" rows="3"></textarea><h2>الروابط</h2><div id="links"></div><button id="save">حفظ ونشر</button></div>
+<script src="config.js"></script>
+<script>
+const $=i=>document.getElementById(i);let data,auth,dirty=false;
+const names={map:'موقع المحل (خرائط Google)',dv:'رابط التوصيل',ig:'إنستقرام',sc:'سناب',tt:'تيك توك'};
+const el=(tag,props)=>Object.assign(document.createElement(tag),props);
+$('in').onclick=async()=>{
+if(!window.API){$('msg').textContent='أضف رابط الـ Worker في ملف config.js أولاً';return}
+auth='Bearer '+encodeURIComponent($('key').value);
+try{const r=await fetch(API,{method:'POST',headers:{Authorization:auth}});if(!r.ok){$('msg').textContent='كلمة المرور غير صحيحة';return}
+data=await(await fetch(API)).json();if(!data.D)data=await(await fetch('data.json')).json()}catch{$('msg').textContent='تعذر الاتصال';return}
+$('login').hidden=true;$('app').hidden=false;$('hours').value=data.hours||'';
+for(const k in names){const i=el('input',{value:data.links[k]||'',placeholder:names[k],dir:'ltr'});i.oninput=()=>{data.links[k]=i.value.trim();dirty=true};$('links').append(el('small',{textContent:names[k]}),i)}
+draw()};
+function draw(){const a=data.D[$('cat').value];$('list').replaceChildren(...a.map((x,n)=>{
+const d=el('div',{className:'it'}),img=el('img',{src:x[2]||''}),name=el('input',{value:x[0],placeholder:'الاسم'}),price=el('input',{value:x[1],placeholder:'السعر'});
+name.oninput=()=>{x[0]=name.value;dirty=true};price.oninput=()=>{x[1]=price.value;dirty=true};
+const hide=el('input',{type:'checkbox',checked:!!x[3]});hide.onchange=()=>{x[3]=hide.checked;dirty=true};
+const lab=el('label',{});lab.append(hide,'مخفي');
+const file=el('input',{type:'file',accept:'image/*'});file.onchange=async()=>{const b=await createImageBitmap(file.files[0]),s=Math.min(1,320/Math.max(b.width,b.height)),c=el('canvas',{width:b.width*s,height:b.height*s}),g=c.getContext('2d');g.fillStyle='#ede0c8';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);x[2]=img.src=c.toDataURL('image/jpeg',.82);dirty=true};
+const del=el('button',{textContent:'حذف'});del.onclick=()=>{if(del.textContent==='حذف'){del.textContent='تأكيد؟';return}a.splice(n,1);dirty=true;draw()};
+d.append(img,name,price,lab,file,del);return d}))}
+$('cat').onchange=draw;
+$('add').onclick=()=>{data.D[$('cat').value].push(['','','']);dirty=true;draw();$('list').lastChild.scrollIntoView()};
+$('hours').oninput=()=>{data.hours=$('hours').value;dirty=true};
+$('save').onclick=async()=>{$('save').textContent='جاري الحفظ…';let ok=false;try{ok=(await fetch(API,{method:'PUT',headers:{Authorization:auth},body:JSON.stringify(data)})).ok}catch{}
+if(ok)dirty=false;$('save').textContent=ok?'تم الحفظ ✓':'فشل الحفظ، حاول مرة ثانية';setTimeout(()=>$('save').textContent='حفظ ونشر',2500)};
+onbeforeunload=e=>{if(dirty)e.preventDefault()};
+</script></body></html>
